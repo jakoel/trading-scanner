@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find Your Listening Twin</title>
+<style>
+  :root {
+    --bg: #101010; --card: #1b1b1b; --line: #2e2e2e; --fg: #f2f2f2; --dim: #a0a0a0;
+    --accent: #c8f169; --accent-fg: #101010; --bad: #ff7a7a;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f6f6f1; --card: #fff; --line: #dcdcd2; --fg: #151515; --dim: #666; --accent: #3a7d00; --accent-fg: #fff; --bad: #b3261e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.8rem; line-height: 1.15; margin: 8px 0 6px; }
+  h1 span { color: var(--accent); }
+  p.lead { color: var(--dim); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 1rem; margin: 0 0 10px; }
+  #drop { display: block; text-align: center; border: 2px dashed var(--line); border-radius: 14px; padding: 36px 16px; cursor: pointer; color: var(--dim); }
+  #drop:hover, #drop.over, #drop:focus-within { border-color: var(--accent); color: var(--fg); }
+  #drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  label.f { display: block; font-size: .85rem; color: var(--dim); margin: 10px 0 4px; }
+  input[type=text], input[type=number] { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; }
+  input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 999px; padding: 12px 20px; cursor: pointer; background: var(--accent); color: var(--accent-fg); }
+  button.ghost { background: transparent; color: var(--dim); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: default; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 12px; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .err { color: var(--bad); margin: 10px 0 0; }
+  .hint { color: var(--dim); font-size: .85rem; margin: 6px 0 0; }
+  .check { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; font-size: .9rem; color: var(--dim); }
+  .check input { margin-top: 4px; }
+  .match { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 10px; }
+  .match b.tag { display: inline-block; font-size: .75rem; padding: 2px 10px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); }
+  .match .contact { font-size: 1.15rem; font-weight: 700; margin: 8px 0 2px; word-break: break-all; }
+  .match small { color: var(--dim); display: block; }
+  .hidden { display: none; }
+  details { color: var(--dim); font-size: .85rem; margin-top: 10px; }
+  pre { white-space: pre-wrap; word-break: break-word; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Find your <span>listening twin</span></h1>
+  <p class="lead">Spotify tells you who your twin is, but not how to reach them. Upload the <b>“How you’re connected”</b> screen and we’ll see if they’ve uploaded theirs.</p>
+
+  <section class="card" id="uploadCard">
+    <label id="drop" for="file">
+      <input id="file" type="file" accept="image/*">
+      <strong>Tap to choose your screenshot</strong><br>
+      <span>or drop it here</span>
+    </label>
+    <p class="hint">🔒 Text is read <b>on your device</b>. The image is never uploaded — only the artist / genre / song names you confirm below.</p>
+    <div class="bar hidden" id="bar"><i></i></div>
+    <p class="hint hidden" id="status"></p>
+    <p class="err hidden" id="parseErr"></p>
+    <details id="rawBox" class="hidden"><summary>What the OCR read</summary><pre id="raw"></pre></details>
+  </section>
+
+  <section class="card hidden" id="formCard">
+    <h2>Check what we read</h2>
+    <div class="row">
+      <div><label class="f" for="self">You hop from</label><input type="text" id="self"></div>
+      <div><label class="f" for="other">to</label><input type="text" id="other"></div>
+    </div>
+    <div class="row">
+      <div><label class="f" for="genre">Shared top genre</label><input type="text" id="genre"></div>
+      <div><label class="f" for="plays">Each played more than</label><input type="number" id="plays" min="0"></div>
+    </div>
+    <div class="row">
+      <div><label class="f" for="song">Shared song</label><input type="text" id="song"></div>
+      <div><label class="f" for="songArtists">by</label><input type="text" id="songArtists"></div>
+    </div>
+    <p class="hint">Fix any OCR slips — names need to match your twin’s exactly (accents, spacing and punctuation are ignored).</p>
+
+    <label class="f" for="contact">How should your twin reach you?</label>
+    <input type="text" id="contact" maxlength="100" placeholder="@instagram, Telegram @handle, email…" autocomplete="off">
+    <label class="check"><input type="checkbox" id="consent"><span>I’m happy for people who match my screen to see this contact. I can delete my entry any time.</span></label>
+    <p class="err hidden" id="submitErr"></p>
+    <div class="actions"><button id="submit">Find my twin</button><button class="ghost" id="reset">Start over</button></div>
+  </section>
+
+  <section class="card hidden" id="resultCard">
+    <h2 id="resultTitle"></h2>
+    <div id="matches"></div>
+    <p class="hint" id="waiting"></p>
+    <div class="actions"><button id="refresh">Check again</button><button class="ghost" id="delete">Delete my entry</button></div>
+  </section>
+</main>
+
+<script src="/vendor/tesseract.min.js"></script>
+<script type="module">
+import { parseBlend } from './parse.js';
+const $ = id => document.getElementById(id);
+const show = (el, on = true) => el.classList.toggle('hidden', !on);
+const FIELDS = ['self', 'other', 'genre', 'song', 'songArtists', 'plays'];
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem('twin') || 'null'); } catch { return null; } },
+  set(v) { try { localStorage.setItem('twin', JSON.stringify(v)); } catch {} },
+  clear() { try { localStorage.removeItem('twin'); } catch {} },
+};
+
+let worker;
+async function ocr(file) {
+  show($('bar')); show($('status'));
+  worker ??= await Tesseract.createWorker('eng', 1, {
+    workerPath: '/vendor/worker.min.js', corePath: '/vendor/core/', langPath: '/vendor/lang', gzip: true,
+    logger: m => {
+      if (m.status) $('status').textContent = m.status === 'recognizing text' ? 'Reading text…' : 'Loading OCR engine (first time only)…';
+      if (m.status === 'recognizing text') $('bar').firstElementChild.style.width = Math.round(m.progress * 100) + '%';
+    },
+  });
+  const { data } = await worker.recognize(file);
+  return data.text;
+}
+
+async function onFile(file) {
+  if (!file) return;
+  show($('parseErr'), false); show($('formCard'), false); show($('rawBox'), false);
+  try {
+    const text = await ocr(file);
+    $('raw').textContent = text; show($('rawBox'));
+    const p = parseBlend(text);
+    show($('bar'), false); show($('status'), false);
+    if (!p) {
+      $('parseErr').textContent = 'That doesn’t look like the “How you’re connected” screen (the one that says “You two hop from … to …”). Try the screenshot of that exact page.';
+      return show($('parseErr'));
+    }
+    for (const k of FIELDS) $(k).value = p[k] ?? '';
+    show($('formCard'));
+    $('formCard').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) {
+    show($('bar'), false); show($('status'), false);
+    $('parseErr').textContent = 'Couldn’t read that image: ' + e.message; show($('parseErr'));
+  }
+}
+
+$('file').addEventListener('change', e => onFile(e.target.files[0]));
+const drop = $('drop');
+for (const ev of ['dragenter', 'dragover']) drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); });
+for (const ev of ['dragleave', 'drop']) drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); });
+drop.addEventListener('drop', e => onFile(e.dataTransfer.files[0]));
+
+async function call(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', ...opts.headers } });
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Request failed');
+  return j;
+}
+
+function renderMatches(matches) {
+  show($('uploadCard'), false); show($('formCard'), false); show($('resultCard'));
+  $('resultTitle').textContent = matches.length ? `${matches.length} possible twin${matches.length > 1 ? 's' : ''} found` : 'No twin yet';
+  $('waiting').textContent = matches.length ? 'Reach out — they shared this contact so you could.'
+    : 'Nobody has uploaded the matching screen yet. Send them this site and come back later — your entry stays here.';
+  const box = $('matches'); box.replaceChildren();
+  for (const m of matches) {
+    const d = document.createElement('div'); d.className = 'match';
+    const tag = document.createElement('b'); tag.className = 'tag'; tag.textContent = `${m.label} · ${m.score}%`;
+    const c = document.createElement('div'); c.className = 'contact'; c.textContent = m.contact;
+    const s = document.createElement('small');
+    s.textContent = [m.genre, m.song && `“${m.song}”${m.songArtists ? ' – ' + m.songArtists : ''}`, m.plays != null && `${m.plays}+ plays`].filter(Boolean).join(' · ');
+    d.append(tag, c, s); box.append(d);
+  }
+}
+
+$('submit').addEventListener('click', async () => {
+  show($('submitErr'), false);
+  const body = Object.fromEntries(FIELDS.map(k => [k, $(k).value.trim()]));
+  body.plays = body.plays === '' ? null : Number(body.plays);
+  body.contact = $('contact').value; body.consent = $('consent').checked;
+  $('submit').disabled = true;
+  try {
+    const r = await call('/api/entries', { method: 'POST', body: JSON.stringify(body) });
+    store.set({ id: r.id, token: r.token });
+    renderMatches(r.matches);
+  } catch (e) { $('submitErr').textContent = e.message; show($('submitErr')); }
+  finally { $('submit').disabled = false; }
+});
+
+async function refresh() {
+  const s = store.get(); if (!s) return;
+  try { renderMatches((await call(`/api/entries/${s.id}/matches`, { headers: { 'X-Token': s.token } })).matches); }
+  catch { store.clear(); }
+}
+$('refresh').addEventListener('click', refresh);
+$('delete').addEventListener('click', async () => {
+  const s = store.get(); if (!s || !confirm('Delete your entry? Your twin will no longer be able to see your contact.')) return;
+  try { await call(`/api/entries/${s.id}`, { method: 'DELETE', headers: { 'X-Token': s.token } }); } catch {}
+  store.clear(); location.reload();
+});
+$('reset').addEventListener('click', () => location.reload());
+refresh();
+</script>
+</body>
+</html>
