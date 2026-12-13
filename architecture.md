@@ -270,6 +270,21 @@ A broad search for a stronger signal (details and every number in `research/stra
 - **One modest, consistent pattern:** "pullback in a strong trend" (well above EMA200, strong 60-day return, short-term pullback via RSI < 50 / MACD histogram < 0 / below the ATR trailing stop, ADX ≥ 20, volatile) beat same-volatility stocks by ~0.4–0.9% over 3 weeks, positive in most years on both the watchlist and the wider universe, losing in 2021–22. Candidate for a dry-run section, not yet shipped.
 - **Measure against same-volatility stocks** (`discover.mjs --vol-matched`) for anything that tilts toward volatile names; several apparent edges halved under it.
 
+### 2026-12-10 re-check (data through 2026-12-10)
+
+`node research/reassess.mjs` on `data/bars.db` (155 symbols, 2026-02-02 → 2026-12-10). The out-of-sample window (since 2026-09-23) is a sharp correction: the average watchlist stock fell 8.2% over 15 sessions with only 26% of stocks up (QQQ −9.1% since 2026-07-20), so read raw returns below as market, and excess as the signal.
+
+| Section | Pooled 15d excess (n) | 15d excess: before logging / live in-sample / out of sample | Outcome |
+|---|---|---|---|
+| Bullish Divergence + Strong Trend [shown] | +2.0% (128) | +3.1% (71) / +2.7% (27) / **−1.4% (30)** | Kept; the out-of-sample window turned negative on 30 episodes — watch it |
+| MACD Green + Strong Trend [removed 2026-11-21] | −0.2% (256) | +0.6% / +1.1% / **−1.7% (89)** | Stays removed |
+| Volume Surge [hidden] | +0.5% (539) | +0.6% (311) / +0.5% (137) / +0.2% (91) | Meets the letter of the restore rule (positive in all three windows, ≥ 10 episodes) but **not restored**: no interval excludes zero, the 10-year broad-universe replay is ~0, and it would be ~3.8 report lines a day (386 firings in 102 sessions) |
+| FVG Retest + RSI Reclaim [hidden] | **−3.7% ▼ (20)** | −2.7% (13) / – / −5.7% (7) | Stays hidden |
+| MACD Turned Positive [hidden] | −2.6% (21) | −1.2% (15) / – / −6.1% (6) | Stays hidden |
+| RSI ≥ 70 + VWAP Reclaim [hidden] | 3 episodes | too few | Stays hidden; 10-year history is the better evidence |
+
+The restore rule is a necessary test, not a sufficient one. Nothing changes in the report from this re-check. The 10-year numbers (two sections above) and the deflated-Sharpe check of the leading new candidate are in `research/strategy-search/RESULTS.md`, parts 5 and 9.
+
 `getActiveSignals(r)` is the single source of truth for which signals are "firing" on a result entry — both `formatTelegramMessages()` and `lib/signalLog.js` use it, so the Telegram report and the historical signal log can never drift apart.
 
 ## Historical Signal Log (`lib/signalLog.js`)

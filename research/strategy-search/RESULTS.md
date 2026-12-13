@@ -16,6 +16,7 @@ and the watchlist checked separately. How to run each tool: `../README.md`.
 | 6 | Insider buying (SEC Form 4, 296k purchases) | No edge in large or small/mid caps. |
 | 7 | MACD/RSI/ATR as continuous, ranked features | "Pullback in a strong trend": +0.4–0.9% per 3 weeks vs same-volatility stocks, positive most years in both universes, loses in bear markets. Modest; candidate for a dry-run section. |
 | 8 | FVG + MACD within 1–3 trading days | No FVG combo works (0/143, no better than a shifted null); FVG alone is flat. But **MACD Turned Green in a strong trend** (≥10% above EMA200, 60d ≥ +10%): +1.14% per 3 weeks vs same-volatility stocks, 9/10 years positive, both universes. Leading candidate. |
+| 9 | Does it survive the number of things tried? (deflated Sharpe, purged walk-forward) | MACD Green in a strong trend: DSR 0.96 at N=30, 0.91 at N=100 — likely real, not proven; the part-7 pullback rules do not survive (DSR < 0.95 even at N=2). Selection process beat the average cell in 5/8 years; 2026 was −0.5%. |
 
 ---
 
@@ -372,3 +373,50 @@ null = FVG flags circularly shifted per symbol.
   thresholds came from part 7's model analysis; 2017–18 (+0.9%, +0.8%) is the
   only window untouched by that design step. Treat as the leading candidate,
   confirm live before calling it strong.
+
+---
+
+# Part 9 — does the leading candidate survive "we tried a lot of things"? (2026-12-13)
+
+`validate-dsr.py`. Uses the probabilistic / deflated Sharpe ratio (Bailey &
+López de Prado; the formulas documented in the third-party `quant-trading-math`
+repo's level 10, reimplemented with the standard library — nothing from that repo
+is installed or executed). Each candidate's events are grouped into
+non-overlapping 15-session blocks; SR is the mean/sd of block excess returns vs
+same-day stocks of the same volatility. **DSR = probability the true edge beats
+the best SR you'd expect from N luck-only tries**, using the real spread of the 40
+cells actually tried (7 FVG/MACD legs × 4 contexts, 12 pullback rules; sd of SR
+across trials 0.083).
+
+| Candidate | blocks (T) | SR per block | t | DSR at N = 10 / 30 / 100 / 1,000 / 10,000 | stays ≥ 0.95 up to N ≈ |
+|---|---|---|---|---|---|
+| **MACD Turned Green + strong trend** | 129 | 0.316 | 3.6 | **0.99 / 0.96 / 0.91 / 0.72 / 0.48** | ~50 |
+| Pullback: RSI<50, ≥20% above EMA200, 60d ≥ 20% | 125 | 0.190 | 2.1 | 0.75 / 0.58 / 0.41 / 0.19 / 0.07 | < 2 |
+| Pullback: RSI<50, ≥10% above EMA200, 60d ≥ 10% | 147 | 0.103 | 1.3 | 0.38 / 0.21 / 0.11 / 0.03 / 0.01 | < 2 |
+| FVG retest, no filter (control) | 155 | 0.104 | 1.3 | 0.37 / 0.20 / 0.10 / 0.02 / 0.00 | < 2 |
+| Green + ADX ≥ 25 (the removed production gate) | 154 | 0.016 | 0.2 | 0.08 / 0.03 / 0.01 / 0.00 / 0.00 | < 2 |
+
+- **MACD Turned Green in a strong trend is the only candidate that holds up
+  against a realistic number of tries.** The honest N for "MACD/RSI/ATR/FVG daily
+  signals" is somewhere between 40 (the cells in this table) and ~200 (including
+  the 143 FVG × MACD combos of part 8), where its DSR is 0.91 → roughly 0.85:
+  likely real, not proven. Only if you also count the ~436k combos of other
+  families does it fall to a coin flip, and those are different search spaces.
+- **The part-7 pullback rules do not survive** (DSR < 0.95 even at N = 2). Their
+  earlier appearance was selection luck; drop them as a standalone idea.
+- The control (FVG alone) and the removed ADX gate behave as they should, near zero.
+
+**Purged walk-forward of the selection process** (each year: pick the best of
+the 40 cells by t-stat using only events finished ≥ 15 sessions before January 1,
+score it that year): mean +0.97% vs +0.18% for the average cell, better than the
+average cell in 5 of 8 years (2019–2026), positive in 5 of 8. 2019–2022 picked
+pullback rules (+1.4, +4.3, −0.4, −1.0%); from 2023 the process picked MACD Green
++ strong trend every year (+0.9, +2.1, +1.0, **−0.5% in 2026**). The 2026
+weakness matches the autumn correction, so the dry run should be judged against
+that.
+
+**What this does not settle:** the candidate was found on data through
+2026-11-22 and its 15-session outcomes after that are not complete yet, so there
+is no clean out-of-sample window until live logging fills one. Plan: log it
+(dry run) and re-score with `validate-dsr.py` once ~60 post-design events have
+matured.

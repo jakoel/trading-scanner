@@ -59,7 +59,8 @@ const WINDOWS = {
 
 const SIGNALS = [
   { key: 'divergence', label: 'Bullish Divergence + Strong Trend', shown: true },
-  { key: 'green', label: 'MACD Green + Strong Trend', shown: true },
+  // Removed from the report 2026-11-21 (10-year replay: negative in every window); still scored here.
+  { key: 'green', label: 'MACD Green + Strong Trend', shown: false },
   { key: 'volSurge', label: 'Volume Surge', shown: false },
   { key: 'fvgRsi', label: 'FVG Retest + RSI Reclaim', shown: false },
   { key: 'vwapOb', label: 'RSI>=70 + VWAP Reclaim', shown: false },
